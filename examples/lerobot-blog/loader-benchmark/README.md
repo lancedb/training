@@ -10,6 +10,9 @@ Four files:
 | `bench_loader.py` | **The measurement.** One process, one backend, one number. |
 | `run_matrix.sh` | Sweeps datasets x backends, one process per cell. |
 | `train_e2e.sh` | N steps of SmolVLA on 8 GPUs, two data paths, identical config. |
+| `parse_train_log.py` | Parses `lerobot-train` logs. Use it; the naive regex is wrong (#9). |
+| `shuffle_scope.py` | Isolates shuffle-window width from IO, to test whether coverage matters. |
+| `scope_holdout_random.json` | 200 episodes sampled uniformly — the holdout to use for cross-run comparisons. |
 | **`PITFALLS.md`** | **Read this first.** Eight ways this benchmark has produced wrong numbers. |
 
 ## Setup
@@ -77,18 +80,64 @@ downloads) | `stream` (`StreamingLeRobotDataset`).
 | streaming, 15k buffer | 613.4 | 117 GB | 0.054% | 196 s |
 | streaming, 40k buffer | 600.6 | 230 GB | 0.145% | 422 s |
 
-The streaming reader buys shuffle quality with RAM; matching Lance's coverage that way would
-need ~14.3 TB. The buffer is per process, so an 8-GPU job pays it eight times.
+The streaming reader buys shuffle quality with RAM, and the buffer is per process, so an
+8-GPU job pays it eight times.
 
-End to end, 10,000 steps, 8 GPUs, batch 32/GPU, `num_workers=4`, unpinned:
+### Does shuffle width actually matter?
 
-| run | wall clock | steady | data wait | GPU power |
-|---|---|---|---|---|
-| Lance · S3, global shuffle, nothing downloaded | 5,195 s (1 h 26 m) | 519 smp/s | 1.5% | 299 W |
-| upstream · local NVMe | see PITFALLS.md #8 | — | 36.7% | — |
+Coverage percentages are not results, so `shuffle_scope.py` measures it: same reader, same
+data, same 3,000 steps, 3 seeds, and the *only* variable is the sampler's window width (all
+arms use one sampler class; a global shuffle is that sampler with `buffer = len(dataset)`).
 
-Note the handicap direction when quoting a ratio: upstream reads local NVMe after a 384 GB
-download, Lance streams from object storage with nothing downloaded.
+| sampler window | coverage | held-out loss | action MAE |
+|---|---|---|---|
+| global (27.6M frames) | 100% | **0.2680** ±0.0032 | 0.4082 ±0.0008 |
+| 15,000 frames | 0.054% | 0.2790 ±0.0034 | **0.4006** ±0.0010 |
+| 1,000 (streaming default) | 0.0036% | 0.2966 ±0.0040 | 0.4371 ±0.0035 |
+
+| step | global | 1,000-frame window | gap |
+|---|---|---|---|
+| 2,500 | 0.3122 ±0.0040 | 0.5218 ±0.0264 | +67.2% |
+| 5,000 | 0.2871 ±0.0023 | 0.4216 ±0.0075 | +46.9% |
+| 7,500 | 0.2721 ±0.0033 | 0.3535 ±0.0004 | +29.9% |
+| 10,000 | 0.2681 ±0.0024 | 0.3099 ±0.0069 | +15.6% |
+
+**The cost is convergence speed, not a quality ceiling.** The gap narrows monotonically, so a
+narrow window does not permanently cap the model. But the windowed run at **10,000** steps has
+still not reached the shuffled run at **2,500** — roughly **4× the steps for the same loss**. At
+a fixed budget that compounds with the 1.38× wall-clock difference above.
+
+**Run it with a proper holdout or the result is meaningless** — see PITFALLS #10. Pass
+`--exclude scope_holdout_random.json` (200 episodes sampled uniformly across the dataset) and
+evaluate on the same file.
+
+Note what lerobot does by default: for every **map-style** dataset it sets `shuffle=False` and
+installs `EpisodeAwareSampler(shuffle=True)`, already a global permutation. Only the streaming
+path is windowed. Both arms of the wall-clock run above were globally shuffled, which is why
+their loss curves matched exactly — **that run says nothing about shuffle scope.**
+
+End to end, the same 10,000-step job run to completion twice, identical except
+`--dataset.root` (seed 100, batch 32/GPU x 8 GPUs, `num_workers=4`, unpinned, cold page cache,
+no episode filter):
+
+| | Lance · S3 | upstream · local NVMe |
+|---|---|---|
+| **wall clock** | **5,249 s** (1 h 27 m 29 s) | **7,222 s** (2 h 00 m 22 s) |
+| difference | — | **+1,973 s / +33 min → 1.38x** |
+| steady rate | 495 samples/s | 361 samples/s |
+| step time | 0.519 s | 0.708 s |
+| ...waiting on data | **1.7%** | **37.4%** |
+| GPU power | 297 W | 256 W |
+| final loss @10k | 0.2380 | 0.2380 |
+
+The loss curves are identical to four decimal places at every logged step — same seed, same
+samples, same order. One job served two ways, which is what makes the wall clock comparable.
+Compute per step matches; the whole 33-minute gap is GPUs waiting on the loader, and the
+*lower* power draw on the upstream side is that same idleness measured again.
+
+Note the handicap direction when quoting the ratio: upstream reads local NVMe **after a 384 GB
+download**, Lance streams from object storage with **nothing downloaded**, doing a global
+shuffle over all 27.6M frames.
 
 ## Known limits
 

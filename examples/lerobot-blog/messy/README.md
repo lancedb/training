@@ -77,7 +77,7 @@ evaluation 70-77 min per model with two tasks in parallel on one GPU.
 
 ```bash
 source ~/venv-libero/bin/activate      # lerobot main with [libero,smolvla,dataset,lancedb], pylance
-# dataset: HuggingFaceVLA/libero -> video variant (../scripts/make_video_variant.py) -> lerobot-lance-convert
+# dataset: HuggingFaceVLA/libero -> video variant (messy/make_video_variant.py) -> lerobot-lance-convert
 python messy/make_messy.py --src /data/libero_lance --dst /data/libero_messy_lance
 CLEAN=/data/libero_lance MESSY=/data/libero_messy_lance messy/run_messy.sh
 ```

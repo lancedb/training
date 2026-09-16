@@ -25,6 +25,7 @@ One LanceDB table for the entire training loop
 | Object Detection (AV perception) | [object-detection/](./object-detection/) &nbsp; [![Blog](https://img.shields.io/badge/blog-read-blue)](https://www.lancedb.com/blog/unifying-the-av-ml-stack-lancedb) |
 | ViT (MFU benchmark across backends) | [examples/ViT/](./examples/ViT/) |
 | VLA (Vision-Language-Action) | [examples/lerobot_ray_lance/](./examples/lerobot_ray_lance/) |
+| VLA trained from object storage, curated on the same table (LeRobot + Lance) | [examples/lerobot-blog/](./examples/lerobot-blog/) |
 | World Model / Video Generation |  🚧 |
 | VLM | 🚧  |
 | LLM (elastic pretraining on one table) | [examples/llm_pretraining/](./examples/llm_pretraining/) |
@@ -36,6 +37,7 @@ object-detection/                 # AV perception — BDD100K + Geneva + Faster 
 examples/
   ViT/                            # MFU benchmark: LanceDB vs S3 vs Parquet
   lerobot_ray_lance/              # VLA: Ray + LeRobot Diffusion Policy
+  lerobot-blog/                   # VLA: SmolVLA on DROID from S3, Geneva curation, LIBERO messy-data test
   llm_pretraining/                # LLM: elastic StreamingDataset pretraining
   leWorldModel/                   # CogVideo / world model fine-tuning
 ```
