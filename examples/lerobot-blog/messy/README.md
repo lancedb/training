@@ -46,11 +46,10 @@ a plain correlation threshold and flagged 59 clean episodes; the lag test replac
 **Status of the episodes-table version of `detect.py`.** The published numbers above were produced
 by an earlier version that computed the scores in one numpy pass and merged them into `frames.lance`.
 The current script computes the same maths as per-episode UDFs. The two were checked against each
-other on data readable from S3: on `pusht-lance` (all 206 episodes) every score matches to 1e-8 both
-when the UDFs are called directly and through `geneva` `add_columns` + `backfill`, and the flagged
-lists are identical; on a 20-episode DROID sample the jerk and lag scores match likewise. The scripts
-for that check are in `equivalence/`. The LIBERO run itself has not been repeated yet: `detect.py`
-compares its kept list against `results/curation_episodes.csv` and reports whether it reproduces it.
+other on datasets readable from S3 (pusht, all 206 episodes, direct and through Geneva backfill,
+every score within 1.5e-8 and identical flagged lists; a 20-episode DROID sample likewise). The
+LIBERO run itself has not been repeated yet: `detect.py` compares its kept list against
+`results/curation_episodes.csv` and reports whether it reproduces it.
 
 ## Results (4xH100, SmolVLA, 40k steps each, 400 rollouts per model)
 

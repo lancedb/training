@@ -30,6 +30,13 @@ Evaluation slices: all 200 holdout episodes, the 50 with the highest base error
 (`mined_similar_holdout`). The claim to test is that `mined` beats `random` on the slices it
 targeted without losing on the whole holdout, and that `hard` and `text` fall between.
 
+## The published run
+
+The post quotes round 3, `run_round3.sh`: the base model trained on everything except the holdout
+*and* the pool, so every arm fine-tunes on episodes the base model never saw. Its report is
+`results/round3_nopool_report.txt` and its arms are `config/loop_sets_nopool.json`. Earlier rounds
+(pool episodes seen by the base model; a lower learning rate) are in this branch's history, not here.
+
 ## Run
 
 ```bash

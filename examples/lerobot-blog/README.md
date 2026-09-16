@@ -3,14 +3,14 @@
 The scripts behind the LanceDB x LeRobot post: training a VLA on DROID straight from object
 storage, feature engineering and search on the table the trainer reads, a curation loop that
 feeds model error back into the training set, and a closed-loop test on LIBERO of what cleaning
-bad data is worth. Every number in the post that has a script behind it has that script here.
+bad data is worth. Only what produces a number in the post is here: no figure or video tooling,
+no blog HTML, and only the run of each experiment that the post quotes.
 
 ```
 config/             rename map, held-out episode lists, the loop's arm definitions
 curation/           Geneva UDFs (jerk score, SigLIP2 from video blobs), indexes, hybrid search, EDA
 mining/             query by example: one frame in, the episodes that contain it out
-eval/               held-out loss and action MAE, before/after action traces
-viz/                Foxglove servers and the headless recorder behind the videos
+eval/               held-out loss and action MAE of two checkpoints on the holdout
 loop/               model error -> column -> query -> training set -> better model (own README)
 loader-benchmark/   DataLoader throughput harness, the shuffle-width experiment, PITFALLS (own README)
 messy/              LIBERO with injected defects, three detector columns, closed-loop results (own README)
@@ -22,7 +22,7 @@ Post section to directory:
 |---|---|
 | Train straight from a Hugging Face Bucket | `lerobot-train --dataset.repo_type=bucket ...` as printed in the post; see "Not in this directory yet" below |
 | The GPUs stay busy, even from object storage | `loader-benchmark/train_e2e.sh` (the 10,000-step wall-clock pair), `loader-benchmark/shuffle_scope.py` (what a shuffle window costs) |
-| The training table is also the index | `curation/`, `mining/`, `viz/fox_record.py` |
+| The training table is also the index | `curation/`, `mining/`; the Foxglove playback is LeRobot's own `lerobot-dataset-viz --display-mode foxglove` |
 | Does any of this make a better robot? | `messy/run_messy.sh` |
 | What the models did | `eval/`, `loop/` |
 
@@ -112,8 +112,7 @@ carries action normalization for the SO-100 arm in degrees and has no DROID entr
 `make_policy(cfg, ds_meta=droid_meta)` silently re-initializes its action head. Each policy then
 normalizes `action` with its own statistics and the two MAEs are not in the same units. That mistake
 invalidated four numbers before it was caught. `eval_loss.py` asserts both checkpoints share
-`action.mean` and `action.std`, and `before_after_traces.py` aborts if the two see different ground
-truth.
+`action.mean` and `action.std`.
 
 Measured, 80 steps vs 10,000 steps of the same run, held-out episodes only:
 
@@ -136,30 +135,11 @@ item 10 is the experiment this cost.
 much the arm moves (r = -0.45). The episode in the post's video, 226, is at the 98th percentile of
 motion, so it is harder than average.
 
-## Foxglove recordings
-
-```bash
-# dataset playback: cameras + state/action traces, streamed from LANCE_ROOT
-python viz/fox_record.py --episode-index 7 --seconds 30 --name dataset
-
-# before/after: camera + one panel per action dimension, three series overlaid
-python eval/before_after_traces.py --episode 226 --start 339 --steps 300 \
-  --out out/traces.json --checkpoints early=... trained=...
-python viz/fox_record.py --layout fox_layout_ba --ws-port 8766 --seconds 32 --name before_after \
-  --server-cmd "python viz/fox_before_after.py --fps 10 --loops 2 --dims 0,5,6"
-```
-
-Four ways these plots come up blank, all of which cost a re-record: no `schema` on the channel;
-a path of `scalars[:].value` instead of `scalars[<i>].value`; the y-axis left at its 0..1 default,
-which hides negative actions; and `followingViewWidth: 0`, a zero-width live window. Recording is a
-headless screenshot loop at about 1.5 fps regardless of `--fps`, so encode the frames at a rate that
-matches wall time.
-
 ## The other three experiments
 
 - **`loop/`** closes the curation loop: the base model's per-frame error becomes a column, a vector
   query around the worst frames becomes a training set, and four fine-tuning arms are compared on
-  a uniform holdout. Results for three rounds are in `loop/results/`.
+  a uniform holdout. The published round is in `loop/results/`; earlier rounds are in git history.
 - **`loader-benchmark/`** is the throughput harness behind the 10,000-step wall-clock comparison and
   the shuffle-width experiment. Read its `PITFALLS.md` first: it lists ten ways this benchmark
   produced wrong numbers before it produced right ones.
